@@ -19,7 +19,7 @@ import remarkGfm from "remark-gfm";
 const API_BASE = "http://127.0.0.1:8000";
 
 function App() {
-  const [file, setFile] = useState(null);
+  const [files, setFiles] = useState([]);
   const [uploadResult, setUploadResult] = useState(null);
   const [documents, setDocuments] = useState([]);
 
@@ -49,24 +49,30 @@ function App() {
     loadDocuments();
   }, []);
 
-  // Handle upload
   const handleUpload = async (e) => {
     e.preventDefault();
-    if (!file) return;
+    if (!files || files.length === 0) return;
 
     const formData = new FormData();
-    formData.append("file", file);
+    files.forEach((f) => formData.append("files", f));
 
     try {
       const res = await fetch(`${API_BASE}/classify/upload`, {
         method: "POST",
         body: formData,
       });
+
+      if (!res.ok) {
+        throw new Error("Upload failed");
+      }
+
       const data = await res.json();
+
+      // data is an array of docs now
       setUploadResult(data);
-      loadDocuments();
+      loadDocuments(); // refresh DB list
     } catch (err) {
-      console.error("Error uploading file:", err);
+      console.error("Error uploading files:", err);
     }
   };
 
@@ -87,15 +93,15 @@ function App() {
               <input
                 type="file"
                 accept="application/pdf"
-                onChange={(e) => setFile(e.target.files[0])}
-                style={{ width: "100%" }}
+                multiple
+                onChange={(e) => setFiles([...e.target.files])}
               />
             </Grid>
             <Grid item xs={4}>
               <Button
                 variant="contained"
                 type="submit"
-                disabled={!file}
+                disabled={!files}
                 fullWidth
               >
                 Upload
@@ -105,41 +111,40 @@ function App() {
         </form>
       </Paper>
 
-      {uploadResult && (
-        <Box mb={4}>
-          <Typography variant="h6">Latest Upload Result</Typography>
-          <Card sx={{ mt: 2 }}>
-            <CardContent>
-              <Typography variant="subtitle1">
-                <strong>{uploadResult.file_name}</strong>
+      {/* upload recent result */}
+      <Typography variant="h5" gutterBottom marginTop={5}>
+        Latest Results
+      </Typography>
+      {uploadResult && uploadResult.map((doc) => (
+        <Card key={doc.id} sx={{ mt: 2 }}>
+          <CardContent>
+            <Typography variant="subtitle1">
+              <strong>{doc.file_name}</strong>
+            </Typography>
+            <Typography variant="body2" color="text.secondary">
+              Category: {CATEGORY_LABELS[doc.category] || doc.category}
+            </Typography>
+            {doc.summary && (
+              <Typography variant="body2" sx={{ fontStyle: "italic", mt: 1 }}>
+                {doc.summary}
               </Typography>
-              <Typography variant="body2" color="text.secondary">
-                Category: {CATEGORY_LABELS[uploadResult.category] || uploadResult.category}
-              </Typography>
-              {uploadResult.summary && (
-                <Box mt={1}>
-                  <Typography variant="body2" sx={{ fontStyle: "italic" }}>
-                    {uploadResult.summary}
-                  </Typography>
-                </Box>
-              )}
-            </CardContent>
-            <Accordion>
-              <AccordionSummary expandIcon={<ExpandMoreIcon />}>
-                <Typography>View Analysis</Typography>
-              </AccordionSummary>
-              <AccordionDetails>
-                <ReactMarkdown remarkPlugins={[remarkGfm]}>
-                  {uploadResult.analysis || "No analysis available"}
-                </ReactMarkdown>
-              </AccordionDetails>
-            </Accordion>
-          </Card>
-        </Box>
-      )}
+            )}
+          </CardContent>
+          <Accordion>
+            <AccordionSummary expandIcon={<ExpandMoreIcon />}>
+              <Typography>View Detailed Analysis</Typography>
+            </AccordionSummary>
+            <AccordionDetails>
+              <ReactMarkdown remarkPlugins={[remarkGfm]}>
+                {doc.analysis || "No analysis available"}
+              </ReactMarkdown>
+            </AccordionDetails>
+          </Accordion>
+        </Card>
+      ))}
 
       {/* Previous docs */}
-      <Typography variant="h5" gutterBottom>
+      <Typography variant="h5" gutterBottom marginTop={5}>
         Previous Documents
       </Typography>
       <Grid container spacing={2}>
@@ -150,12 +155,12 @@ function App() {
                 <Typography variant="subtitle1">
                   <strong>{doc.file_name}</strong>
                 </Typography>
-                <Typography variant="body2" color="text.secondary">
+                <Typography variant="subtitle1" color="text.primary">
                   Category: {CATEGORY_LABELS[doc.category] || doc.category}
                 </Typography>
                 {doc.summary && (
                   <Box mt={1}>
-                    <Typography variant="body2" sx={{ fontStyle: "italic" }}>
+                    <Typography variant="body2" color="text.secondary" sx={{ fontStyle: "italic" }}>
                       {doc.summary}
                     </Typography>
                   </Box>
@@ -163,7 +168,7 @@ function App() {
               </CardContent>
               <Accordion>
                 <AccordionSummary expandIcon={<ExpandMoreIcon />}>
-                  <Typography>View Analysis</Typography>
+                  <Typography>View Detailed Analysis</Typography>
                 </AccordionSummary>
                 <AccordionDetails>
                   <ReactMarkdown remarkPlugins={[remarkGfm]}>
